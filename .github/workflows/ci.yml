@@ -1,0 +1,61 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: pip install -e ".[dev]"
+      - run: ruff check .
+      - run: ruff format --check .
+      - run: mypy
+      - name: Build and validate the package
+        run: |
+          pipx run build
+          pipx run twine check --strict dist/*
+
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.10", "3.11", "3.12", "3.13", "3.14"]
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.python-version }}
+      - run: pip install -e ".[dev]"
+      # The rendered tiers measure what a real renderer produced, so CI needs
+      # both renderers. Without them those tests skip rather than fail -- which
+      # is the library's own fail-open rule applied to its test suite.
+      - name: Install the browser
+        run: python -m playwright install --with-deps chromium
+      - name: Install LibreOffice
+        run: sudo apt-get update && sudo apt-get install -y libreoffice-impress
+      - run: pytest -q --cov --cov-fail-under=80
+      - name: Smoke-test the CLI end to end
+        run: |
+          python - <<'PY'
+          import json, pathlib
+          pathlib.Path("layouts.json").write_text(json.dumps(
+              {"cards": {"items": "cards", "min_items": 4, "max_items": 4}}))
+          pathlib.Path("deck.json").write_text(json.dumps(
+              [{"id": "s1", "layout": "cards", "cards": [1, 2, 3, 4, 5, 6, 7]}]))
+          PY
+          # Seven items in a four-slot layout must exit non-zero. `!` so a
+          # correct failure passes the step.
+          ! overset check deck.json --layouts layouts.json
+          overset check deck.json --layouts layouts.json --json | grep -q silent-drop

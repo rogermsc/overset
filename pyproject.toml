@@ -1,0 +1,103 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "overset"
+dynamic = ["version"]
+description = "Baseline-free layout validation for generated decks. Your deck generator is silently dropping your content."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "Roger Simões" }]
+keywords = [
+    "presentation", "slides", "pptx", "powerpoint", "deck",
+    "layout", "overflow", "validation", "testing", "qa",
+    "generative-ai", "llm",
+]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Multimedia :: Graphics :: Presentation",
+    "Topic :: Software Development :: Testing",
+    "Typing :: Typed",
+]
+# The capacity tier has no dependencies at all. Everything else is an extra.
+dependencies = []
+
+[project.optional-dependencies]
+pptx = ["python-pptx>=1.0", "pdfplumber>=0.11"]
+html = ["playwright>=1.40"]
+all = ["python-pptx>=1.0", "pdfplumber>=0.11", "playwright>=1.40"]
+dev = [
+    "pytest>=8",
+    "pytest-cov>=5",
+    "ruff>=0.8",
+    "mypy>=1.13",
+    "python-pptx>=1.0",
+    "pdfplumber>=0.11",
+    "playwright>=1.40",
+]
+
+[project.scripts]
+overset = "overset.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/rogermsc/overset"
+Documentation = "https://github.com/rogermsc/overset/blob/main/docs/README.md"
+Changelog = "https://github.com/rogermsc/overset/blob/main/CHANGELOG.md"
+Issues = "https://github.com/rogermsc/overset/issues"
+
+[tool.setuptools.dynamic]
+version = { attr = "overset.__version__" }
+
+[tool.setuptools.packages.find]
+include = ["overset*"]
+
+[tool.setuptools.package-data]
+overset = ["py.typed"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.coverage.run]
+source = ["overset"]
+
+[tool.coverage.report]
+show_missing = true
+fail_under = 80
+
+[tool.ruff]
+line-length = 88
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "SIM", "RUF"]
+
+[tool.ruff.lint.per-file-ignores]
+# These carry embedded JavaScript, CSS and HTML. Wrapping those to Python's
+# line length would make them harder to read, not easier.
+"overset/html.py" = ["E501"]
+"overset/visual.py" = ["E501"]
+"tests/test_rendered.py" = ["E501"]
+
+[tool.mypy]
+python_version = "3.10"
+strict = true
+files = ["overset", "tests"]
+
+[[tool.mypy.overrides]]
+module = ["pptx", "pptx.*", "pdfplumber", "pdfplumber.*", "playwright", "playwright.*"]
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+module = "tests.*"
+disallow_untyped_defs = false
+disallow_untyped_calls = false
